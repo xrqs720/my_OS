@@ -1,0 +1,13 @@
+# Generated Qt/CMake build files
+/build/
+/os_gui/build/
+
+# Local Qt Creator settings
+/os_gui/.qtcreator/
+*.user
+/.codex_tmp/
+
+# Compiled programs and object files
+*.exe
+*.o
+*.obj

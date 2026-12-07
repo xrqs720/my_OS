@@ -1,0 +1,28 @@
+{
+    "cmake.sourceDirectory": "${workspaceFolder}",
+    "cmake.autoDetectSourceDirectory": false,
+    "cmake.buildDirectory": "${workspaceFolder}/build",
+    "cmake.cmakePath": "D:/download/environment/vscode-cpp/mingw64/bin/cmake.exe",
+    "cmake.generator": "Ninja",
+    "cmake.configureSettings": {
+        "CMAKE_CXX_COMPILER": "D:/download/environment/vscode-cpp/mingw64/bin/g++.exe",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": true
+    },
+    "cmake.environment": {
+        "PATH": "D:/download/environment/vscode-cpp/mingw64/bin;${env:PATH}"
+    },
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/build/compile_commands.json",
+    "files.encoding": "utf8",
+    "terminal.integrated.profiles.windows": {
+        "PowerShell UTF-8": {
+            "path": "${env:windir}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "args": [
+                "-NoExit",
+                "-Command",
+                "chcp 65001 > $null; $OutputEncoding = [Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)"
+            ]
+        }
+    },
+    "terminal.integrated.defaultProfile.windows": "PowerShell UTF-8"
+}
