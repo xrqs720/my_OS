@@ -70,6 +70,18 @@
        </spacer>
       </item>
       <item>
+       <widget class="QPushButton" name="newProgramButton">
+        <property name="text"><string>新建程序…</string></property>
+        <property name="toolTip"><string>编写模拟指令，保存或创建进程</string></property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="createProcessButton">
+        <property name="text"><string>创建进程…</string></property>
+        <property name="toolTip"><string>选择已保存的 .e 文件创建进程；启动和单步控制执行</string></property>
+       </widget>
+      </item>
+      <item>
        <widget class="QPushButton" name="startButton">
         <property name="text">
          <string>启动</string>
@@ -534,22 +546,12 @@
                   <height>95</height>
                  </size>
                 </property>
-                <column>
-                 <property name="text">
-                  <string>PID</string>
-                 </property>
-                </column>
-                <column>
-                 <property name="text">
-                  <string>程序</string>
-                 </property>
-                </column>
-                <column>
-                 <property name="text">
-                  <string>PC</string>
-                 </property>
-                </column>
-               </widget>
+
+                 <column><property name="text"><string>进程</string></property></column>
+                 <column><property name="text"><string>优先</string></property></column>
+                 <column><property name="text"><string>等待</string></property></column>
+                 <column><property name="text"><string>PC</string></property></column>
+</widget>
               </item>
              </layout>
             </widget>
@@ -598,22 +600,12 @@
                   <height>95</height>
                  </size>
                 </property>
-                <column>
-                 <property name="text">
-                  <string>PID</string>
-                 </property>
-                </column>
-                <column>
-                 <property name="text">
-                  <string>剩余</string>
-                 </property>
-                </column>
-                <column>
-                 <property name="text">
-                  <string>原因</string>
-                 </property>
-                </column>
-               </widget>
+
+                 <column><property name="text"><string>进程</string></property></column>
+                 <column><property name="text"><string>优先</string></property></column>
+                 <column><property name="text"><string>剩余</string></property></column>
+                 <column><property name="text"><string>原因</string></property></column>
+</widget>
               </item>
              </layout>
             </widget>

@@ -15,6 +15,11 @@ struct Process {
     int value = 0;
     int waitTicks = 0;
     QString waitReason;
+    int priority = 50;
+    quint64 readyWaitTicks = 0;
+    quint64 executedTicks = 0;
+    int memoryStart = -1;
+    int memoryLength = 0;
 };
 
 struct MemoryRegion {
@@ -63,6 +68,25 @@ struct Event {
     QString category, message;
 };
 
+// 这些是显示和配置请求的数据，不包含分配、调度等算法。
+struct ResourceConfig {
+    int memoryBytes = 512;
+    int pcbCapacity = 10;
+    int quantum = 5;
+    int devicesA = 3;
+    int devicesB = 2;
+    int devicesC = 1;
+    int controllers = 2;
+    bool automaticCompaction = true;
+};
+
+struct SystemArea {
+    QString name;
+    int capacityBytes = 0;
+    int usedBytes = 0;
+    QString detail;
+};
+
 struct Snapshot {
     bool connected = false;
     bool running = false;
@@ -87,6 +111,14 @@ struct Snapshot {
     QVector<Result> results;
     QVector<Event> events;
     QString currentDirectory = "C:/";
+    QVector<QString> freePcbIds;
+    QVector<SystemArea> systemAreas;
+    QVector<Event> interrupts;
+    ResourceConfig config;
+    bool canConfigureResources = false;
+    bool canCompactMemory = false;
+    QString allocationPolicy = "最优适应（Best Fit）";
+    QString outputPath = "C:/out";
 };
 
 QString blockKindName(BlockKind kind);

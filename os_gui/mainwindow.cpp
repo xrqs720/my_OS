@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 #include "fileeditordialog.h"
+#include "frontenddialogs.h"
 
 #include <QAction>
 #include <QApplication>
@@ -190,6 +191,33 @@ void MainWindow::configureWidgets()
     auto *closeSettings = new QDialogButtonBox(QDialogButtonBox::Close, m_settingsDialog);
     settings->addRow(closeSettings);
     connect(closeSettings, &QDialogButtonBox::rejected, m_settingsDialog, &QDialog::hide);
+    auto *resources = new QPushButton("资源配置…", m_settingsDialog);
+    resources->setObjectName("resourceSettingsButton");
+    settings->addRow(resources);
+    m_resourceDialog = new ResourceDialog(this);
+    connect(resources, &QPushButton::clicked, this, [this] {
+        m_resourceDialog->setState(m_snapshot, m_preview);
+        m_resourceDialog->show();
+        m_resourceDialog->raise();
+    });
+    connect(m_resourceDialog, &ResourceDialog::configurationRequested, this,
+            [this](const QVariantMap &parameters) { request("configureResources", parameters); });
+
+    // 优先级是进程属性，默认课程调度仍然使用时间片轮转。
+    m_prioritySpin = new QSpinBox(this);
+    m_prioritySpin->setObjectName("defaultPriorityInput");
+    m_prioritySpin->setRange(0, 99);
+    m_prioritySpin->setValue(50);
+    m_prioritySpin->setPrefix("优先级 ");
+    m_prioritySpin->setToolTip("用于后续命令或程序创建的优先级，不改变时间片轮转算法。");
+    ui->commandLineLayout->insertWidget(0, m_prioritySpin);
+    ui->commandLineLayout->setStretch(0, 0);
+    ui->commandLineLayout->setStretch(1, 0);
+    ui->commandLineLayout->setStretch(2, 1);
+    ui->commandLineLayout->setStretch(3, 0);
+    m_runtimeLabel = new QLabel(this);
+    m_runtimeLabel->setObjectName("executionTicksLabel");
+    ui->processCardLayout->addWidget(m_runtimeLabel);
 
     // 先统一表格显示规则，再调整各个表格的列宽。
     for (auto *table : findChildren<QTableWidget *>()) {
@@ -205,13 +233,15 @@ void MainWindow::configureWidgets()
         table->setWordWrap(false);
         table->setTextElideMode(Qt::ElideRight);
     }
-    ui->readyTable->setColumnWidth(0, 48);
-    ui->readyTable->setColumnWidth(1, 66);
-    ui->blockedTable->setColumnWidth(0, 48);
-    ui->blockedTable->setColumnWidth(1, 42);
-    ui->readyTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
-    ui->readyTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Fixed);
-    ui->readyTable->setColumnWidth(2, 34);
+    for (auto *table : {ui->readyTable, ui->blockedTable}) {
+        table->setColumnWidth(0, 94);
+        table->setColumnWidth(1, 38);
+        table->setColumnWidth(2, 38);
+    }
+    ui->readyTable->setColumnWidth(3, 34);
+    ui->readyTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+    ui->readyTable->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Fixed);
+    ui->blockedTable->horizontalHeader()->setMinimumSectionSize(28);
     for (int col = 0; col < 4; ++col) {
         ui->deviceTable->setColumnWidth(col, QVector<int>{65, 67, 76, 38}.at(col));
     }
@@ -253,6 +283,9 @@ void MainWindow::configureWidgets()
     connect(ui->pauseButton, &QPushButton::clicked, this, &MainWindow::pause);
     connect(ui->stepButton, &QPushButton::clicked, this, &MainWindow::step);
     connect(ui->resetButton, &QPushButton::clicked, this, &MainWindow::reset);
+    connect(ui->newProgramButton, &QPushButton::clicked, this, &MainWindow::showProgramDialog);
+    connect(ui->createProcessButton, &QPushButton::clicked, this, &MainWindow::showRunDialog);
+    ui->eventFilterCombo->addItem("中断");
     connect(m_modeCombo, &QComboBox::currentIndexChanged, this, [this](int i) {
         setPreviewMode(i == 0);
     });
@@ -339,6 +372,7 @@ void MainWindow::configureWidgets()
 void MainWindow::configureMenus()
 {
     auto *file = ui->menubar->addMenu("文件");
+    file->addAction("新建程序…", this, &MainWindow::showProgramDialog);
     file->addAction("新建模拟文件…", this, [this] {
         createEntry(false);
     });
@@ -358,6 +392,16 @@ void MainWindow::configureMenus()
                     })
         ->setObjectName("showPartitionsAction");
     view->addAction("打开文件表", this, &MainWindow::showOpenFiles);
+    view->addAction("PCB 池与空白链", this, &MainWindow::showPcbPool)->setObjectName("showPcbPoolAction");
+    view->addAction("系统区分配", this, &MainWindow::showSystemArea)->setObjectName("showSystemAreaAction");
+    view->addAction("中断与时钟", this, &MainWindow::showInterrupts)->setObjectName("showInterruptsAction");
+    view->addAction("程序输出文件 out", this, [this] {
+        if (findFile(m_snapshot.outputPath)) {
+            openVirtualFile(m_snapshot.outputPath);
+        } else {
+            appendCommandOutput("当前状态尚未提供 out 文件；进程结束后应由后端写入结果。");
+        }
+    })->setObjectName("showOutputFileAction");
     view->addAction("C 盘 FAT",
                     this,
                     [this] {
@@ -398,6 +442,7 @@ void MainWindow::configureMenus()
         ui->mainSplitter->setSizes({490, 220, 520});
     });
     auto *run = ui->menubar->addMenu("运行");
+    run->addAction("创建进程…", this, &MainWindow::showRunDialog);
     run->addAction("设置…", this, [this] {
         m_settingsDialog->show();
         m_settingsDialog->raise();
@@ -409,6 +454,15 @@ void MainWindow::configureMenus()
             request("refresh");
         }
     });
+    m_compactAction = run->addAction("整理用户内存（拼接）…", this, [this] {
+        if (QMessageBox::question(this, "内存拼接", "请求后端移动已分配分区并更新进程地址？",
+                                  QMessageBox::Yes | QMessageBox::Cancel,
+                                  QMessageBox::Cancel) == QMessageBox::Yes) {
+            request("compactMemory");
+        }
+    });
+    m_compactAction->setObjectName("compactMemoryAction");
+    m_compactAction->setToolTip("后端暂停且支持拼接时可用；前端不搬动内存数据。");
     auto *disk = ui->menubar->addMenu("模拟磁盘");
     for (const QString &letter : {"C", "D"}) {
         disk->addAction("格式化 " + letter + " 盘…", this, [this, letter] {
@@ -447,6 +501,9 @@ void MainWindow::setSnapshot(const Frontend::Snapshot &snapshot)
     // 即使正在预览样例，也先保存最新的后端状态，供切换时使用。
     m_liveSnapshot = snapshot;
     if (!snapshot.connected && !m_preview) {
+        if (m_programDialog) {
+            m_programDialog->acknowledge(false, "后端已断开，保存或创建尚未确认。");
+        }
         for (const auto &editor : std::as_const(m_editors)) {
             if (editor) {
                 editor->acknowledgeSave(false, "后端连接已断开，修改尚未确认保存。");
@@ -455,6 +512,9 @@ void MainWindow::setSnapshot(const Frontend::Snapshot &snapshot)
     }
     if (!m_preview) {
         m_snapshot = snapshot;
+        if (m_resourceDialog->isVisible()) {
+            m_resourceDialog->setState(snapshot, false);
+        }
         render();
     }
 }
@@ -465,6 +525,16 @@ void MainWindow::setPreviewMode(bool enabled)
     // 数据来源没有变化时，不必重复关闭窗口和刷新界面。
     if (m_preview == enabled) {
         return;
+    }
+
+    // 新建窗口也属于当前数据源，不能跨样例和后端继续提交。
+    if (m_programDialog && !m_programDialog->close()) {
+        QSignalBlocker block(m_modeCombo);
+        m_modeCombo->setCurrentIndex(m_preview ? 0 : 1);
+        return;
+    }
+    if (m_runDialog) {
+        m_runDialog->close();
     }
 
     // 先关闭已打开的编辑器；用户取消关闭时，保留原来的数据来源。
@@ -511,12 +581,16 @@ void MainWindow::setPreviewMode(bool enabled)
     } else {
         appendCommandOutput("已切换至后端数据。");
     }
+    if (m_resourceDialog->isVisible()) {
+        m_resourceDialog->setState(m_snapshot, m_preview);
+    }
     render();
 }
 
 // 把当前状态 m_snapshot 显示到各个控件中。
 void MainWindow::render()
 {
+    applyPreviewFiles();
     const bool connected = m_snapshot.connected;
 
     // 统计已分配给进程的内存；owner 为空的区域表示空闲区。
@@ -542,6 +616,12 @@ void MainWindow::render()
         ui->processValue->setText(m_snapshot.current.id + " · " + m_snapshot.current.name);
     }
     ui->processValue->setToolTip(m_snapshot.current.sourcePath);
+    if (connected) {
+        m_runtimeLabel->setText(QString("执行 %1 tick · 优先级 %2")
+            .arg(m_snapshot.current.executedTicks).arg(m_snapshot.current.priority));
+    } else {
+        m_runtimeLabel->setText("执行时间与优先级等待后端提供");
+    }
 
     if (connected) {
         const QString quantumText =
@@ -600,13 +680,15 @@ void MainWindow::render()
     // 分别把就绪队列和阻塞队列转换成表格中的每一行。
     QVector<QStringList> rows;
     for (const auto &process : m_snapshot.ready) {
-        rows.append({process.id, process.name, QString::number(process.pc)});
+        rows.append({process.id + " · " + process.name, QString::number(process.priority),
+                     QString::number(process.readyWaitTicks), QString::number(process.pc)});
     }
     fillTable(ui->readyTable, rows);
 
     rows.clear();
     for (const auto &process : m_snapshot.blocked) {
-        rows.append({process.id, QString::number(process.waitTicks), process.waitReason});
+        rows.append({process.id + " · " + process.name, QString::number(process.priority),
+                     QString::number(process.waitTicks), process.waitReason});
     }
     fillTable(ui->blockedTable, rows);
 
@@ -720,7 +802,9 @@ void MainWindow::render()
 
     if (connected) {
         m_statusLabel->setText(
-            QString("PCB：%1 / %2").arg(m_snapshot.pcbUsed).arg(m_snapshot.pcbCapacity));
+            QString("PCB：%1 / %2 · 空闲 %3 · %4")
+                .arg(m_snapshot.pcbUsed).arg(m_snapshot.pcbCapacity)
+                .arg(m_snapshot.pcbCapacity - m_snapshot.pcbUsed).arg(m_snapshot.allocationPolicy));
     } else {
         m_statusLabel->setText("等待内核接入");
     }
@@ -750,6 +834,8 @@ void MainWindow::updateControls()
     ui->resetButton->setEnabled(connected);
     ui->executeButton->setEnabled(connected);
     m_speedSpin->setEnabled(m_preview || connected);
+    ui->createProcessButton->setEnabled(connected);
+    m_compactAction->setEnabled(!m_preview && connected && !running && m_snapshot.canCompactMemory);
 }
 
 // 开始运行：后端模式发送请求，样例模式启动定时播放。
@@ -935,7 +1021,8 @@ void MainWindow::submitCommand()
         return;
     }
     request("executeCommand",
-            {{"command", command}, {"workingDirectory", m_snapshot.currentDirectory}});
+            {{"command", command}, {"workingDirectory", m_snapshot.currentDirectory},
+             {"priority", m_prioritySpin->value()}});
 }
 
 // 处理命令输入框的上下方向键，用于浏览命令历史。
@@ -1224,7 +1311,7 @@ void MainWindow::openEditor(const QString &path, const QString &content, bool re
             });
     connect(editor, &FileEditorDialog::runRequested, this, [this, previewSource](const QString &p) {
         if (previewSource == m_preview) {
-            request("runFile", {{"path", p}});
+            request("runFile", {{"path", p}, {"priority", m_prioritySpin->value()}});
         }
     });
     editor->show();
@@ -1249,7 +1336,232 @@ void MainWindow::runSelectedFile()
     if (!entry || entry->directory || !entry->name.endsWith(".e", Qt::CaseInsensitive)) {
         return;
     }
-    request("runFile", {{"path", entry->path}});
+    request("runFile", {{"path", entry->path}, {"priority", m_prioritySpin->value()}});
+}
+
+// 样例文档独立保存在前端会话；不改变磁盘分配或进程运行状态。
+void MainWindow::applyPreviewFiles()
+{
+    if (!m_preview) {
+        return;
+    }
+    for (const auto &entry : m_previewFiles) {
+        bool found = false;
+        for (auto &file : m_snapshot.files) {
+            if (file.path == entry.path) {
+                file = entry;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            m_snapshot.files.append(entry);
+        }
+    }
+    if (!m_snapshot.results.isEmpty()) {
+        QString output = "# 固定样例结果，未执行模拟程序\n";
+        for (const auto &result : m_snapshot.results) {
+            output += result.sourcePath + "  x=" + QString::number(result.value) + '\n';
+        }
+        m_previewEdits.insert(m_snapshot.outputPath, output);
+    }
+    for (auto &file : m_snapshot.files) {
+        if (m_previewEdits.contains(file.path)) {
+            file.bytes = m_previewEdits.value(file.path).toUtf8().size();
+        }
+    }
+}
+
+void MainWindow::showProgramDialog()
+{
+    if (m_programDialog) {
+        m_programDialog->show();
+        m_programDialog->raise();
+        return;
+    }
+    auto *dialog = new ProgramDialog(selectedDirectory(), m_prioritySpin->value(), this);
+    m_programDialog = dialog;
+    connect(dialog, &ProgramDialog::submitRequested, this,
+            [this, dialog](const QString &path, const QString &content, int priority, bool createProcess) {
+        if (findFile(path) && QMessageBox::question(this, "同名文件", "模拟文件已存在，是否覆盖？",
+                QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes) {
+            dialog->acknowledge(false, "已取消覆盖，保留当前编辑内容。");
+            return;
+        }
+        if (m_preview) {
+            const int slash = path.lastIndexOf('/');
+            QString parent = path.left(slash);
+            if (parent.endsWith(':')) {
+                parent += '/';
+            }
+            const auto *directory = findFile(parent);
+            if (!directory || !directory->directory) {
+                dialog->acknowledge(false, "样例模式请使用现有模拟目录，例如 C:/bin/new.e。");
+                return;
+            }
+            const auto *existing = findFile(path);
+            if (existing && existing->readOnly) {
+                dialog->acknowledge(false, "该样例文件是只读文件。");
+                return;
+            }
+            m_previewEdits.insert(path, content);
+            Frontend::FileEntry entry{path, parent, path.mid(slash + 1), false,
+                                      int(content.toUtf8().size()), -1};
+            bool replaced = false;
+            for (auto &file : m_previewFiles) {
+                if (file.path == path) {
+                    file = entry;
+                    replaced = true;
+                    break;
+                }
+            }
+            if (!replaced) {
+                m_previewFiles.append(entry);
+            }
+            render();
+            QString message = "已保存到样例会话，未分配盘块或执行程序。";
+            if (createProcess) {
+                message += "创建真实进程需要接入后端。";
+            }
+            dialog->acknowledge(true, message);
+            return;
+        }
+        if (!m_snapshot.connected) {
+            dialog->acknowledge(false, "后端未连接，请保留草稿，连接后再提交。");
+            return;
+        }
+        // 一个请求完成保存与可选创建，后端必须先保存成功再创建进程。
+        request("createProgram", {{"path", path}, {"content", content},
+            {"priority", priority}, {"createProcess", createProcess}});
+    });
+    dialog->show();
+}
+
+void MainWindow::acknowledgeProgramCreation(const QString &path, bool success, const QString &message)
+{
+    if (m_preview) {
+        return;
+    }
+    if (m_programDialog && m_programDialog->submittedPath() == path) {
+        m_programDialog->acknowledge(success, message);
+    }
+    appendCommandOutput(message, !success);
+}
+
+void MainWindow::acknowledgeConfiguration(bool success, const QString &message)
+{
+    if (!m_preview) {
+        m_resourceDialog->showResult(message);
+        appendCommandOutput(message, !success);
+    }
+}
+
+void MainWindow::showRunDialog()
+{
+    if (m_runDialog) {
+        m_runDialog->show();
+        m_runDialog->raise();
+        return;
+    }
+    auto *dialog = new QDialog(this);
+    dialog->setObjectName("createProcessDialog");
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle("从已保存程序创建进程");
+    dialog->resize(530, 250);
+    m_runDialog = dialog;
+    auto *form = new QFormLayout(dialog);
+    auto *path = new QComboBox(dialog);
+    path->setObjectName("runProgramPath");
+    path->setEditable(true);
+    for (const auto &entry : m_snapshot.files) {
+        if (!entry.directory && entry.name.endsWith(".e", Qt::CaseInsensitive)) {
+            path->addItem(entry.path);
+        }
+    }
+    if (selectedPath().endsWith(".e", Qt::CaseInsensitive)) {
+        path->setCurrentText(selectedPath());
+    }
+    auto *priority = new QSpinBox(dialog);
+    priority->setObjectName("runPriorityInput");
+    priority->setRange(0, 99);
+    priority->setValue(m_prioritySpin->value());
+    form->addRow("程序路径", path);
+    form->addRow("优先级", priority);
+    auto *hint = new QLabel("创建后进入就绪队列；使用“启动”或“单步”推进执行。", dialog);
+    hint->setWordWrap(true);
+    if (m_preview) {
+        hint->setText("样例预览不会创建真实进程；可查看操作入口。" + hint->text());
+    }
+    form->addRow(hint);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, dialog);
+    buttons->button(QDialogButtonBox::Ok)->setText("请求创建进程");
+    buttons->button(QDialogButtonBox::Ok)->setObjectName("confirmCreateProcessButton");
+    form->addRow(buttons);
+    connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::close);
+    connect(buttons, &QDialogButtonBox::accepted, this, [this, dialog, path, priority, hint] {
+        const QString filename = path->currentText().trimmed();
+        if (!filename.endsWith(".e", Qt::CaseInsensitive)) {
+            hint->setText("请选择或填写 .e 程序的模拟路径。");
+            return;
+        }
+        request("runFile", {{"path", filename}, {"priority", priority->value()}});
+        dialog->accept();
+    });
+    dialog->show();
+}
+
+void MainWindow::showPcbPool()
+{
+    QVector<QStringList> rows;
+    for (const auto &id : m_snapshot.freePcbIds) {
+        rows.append({id, "空白 PCB", "尚未分配给进程"});
+    }
+    if (m_snapshot.freePcbIds.isEmpty()) {
+        rows.append({"—", "空白链明细", "后端未提供或当前无空白 PCB"});
+    }
+    auto append = [&rows](const Frontend::Process &p, const QString &state) {
+        rows.append({p.id, state, p.name});
+    };
+    if (!m_snapshot.current.id.isEmpty()) {
+        append(m_snapshot.current, "运行");
+    }
+    for (const auto &p : m_snapshot.ready) {
+        append(p, "就绪");
+    }
+    for (const auto &p : m_snapshot.blocked) {
+        append(p, "阻塞");
+    }
+    showTable(QString("PCB 池 · 已用 %1 / %2 · 空闲 %3")
+        .arg(m_snapshot.pcbUsed).arg(m_snapshot.pcbCapacity)
+        .arg(m_snapshot.pcbCapacity - m_snapshot.pcbUsed), {"PCB / 进程", "归属", "说明"}, rows);
+}
+
+void MainWindow::showSystemArea()
+{
+    QVector<QStringList> rows;
+    for (const auto &area : m_snapshot.systemAreas) {
+        rows.append({area.name, QString::number(area.usedBytes),
+                     QString::number(area.capacityBytes), area.detail});
+    }
+    if (rows.isEmpty()) {
+        rows.append({"等待后端", "—", "—", "系统区应提供 PCB 区、分配表及文件缓冲区的统计"});
+    }
+    showTable("系统区分配 · 与用户区独立统计", {"区域", "已用 / B", "容量 / B", "说明"}, rows);
+}
+
+void MainWindow::showInterrupts()
+{
+    QVector<QStringList> rows{{"绝对时钟", QString::number(m_snapshot.tick)},
+        {"相对时钟 / 剩余时间片", QString::number(m_snapshot.quantumRemaining)},
+        {"轮转时间片", QString::number(m_snapshot.quantum)},
+        {"PSW", shown(m_snapshot.psw)}};
+    for (const auto &event : m_snapshot.interrupts) {
+        rows.append({QString("%1 tick · %2").arg(event.tick).arg(event.category), event.message});
+    }
+    if (m_snapshot.interrupts.isEmpty()) {
+        rows.append(QStringList{"中断事件", "后端未提供事件记录；不等于无中断"});
+    }
+    showTable("中断与时钟 · 先检测 PSW，再取指执行", {"项目 / 时刻", "状态 / 处理"}, rows);
 }
 
 // 询问名称、检查输入，再请求新建模拟文件或目录。
@@ -1498,6 +1810,11 @@ void MainWindow::showProcessDetails(QTableWidget *table,
                {"程序", p.name},
                {"源文件", p.sourcePath},
                {"状态", p.state},
+                {"优先级", QString::number(p.priority)},
+                {"就绪等待 / tick", QString::number(p.readyWaitTicks)},
+                {"已执行 / tick", QString::number(p.executedTicks)},
+                {"程序起始地址", QString::number(p.memoryStart)},
+                {"程序区域 / B", QString::number(p.memoryLength)},
                {"PC", QString::number(p.pc)},
                {"x", QString::number(p.value)},
                {"等待时间", QString::number(p.waitTicks)},
@@ -1615,7 +1932,10 @@ void MainWindow::showHelp()
         "样例预览：播放 5 个固定状态，便于检查和演示前端；并不执行调度、内存分配或 FAT 读写。\n"
         "后端数据：操作发送给实际模拟内核；寄存器、队列、资源占用等均由后端返回。\n"
         "系统时钟是模拟 tick，不是电脑的现实时间。C/D 盘与内存均为模拟资源。\n\n"
-        "【操作】\nF5 启动 / 暂停；F10 单步；Ctrl+L 聚焦命令行；↑↓ 浏览命令历史。\n"
+        "【操作】\n顶部“新建程序”可编写文本并保存，或请求保存后创建进程。\n"
+        "“创建进程”选择已保存的 .e 文件；命令框旁可设置默认优先级。\n"
+        "创建进程后进入就绪队列；启动 / 单步才会推进 CPU，优先级不替代轮转调度。\n"
+        "F5 启动 / 暂停；F10 单步；Ctrl+L 聚焦命令行；↑↓ 浏览命令历史。\n"
         "Ctrl+J 显示日志；Ctrl+F 显示文件搜索。速度和数据来源在“运行 → 设置”中调整。\n"
         "双击进程查看 PCB；双击完成结果查看源文件与 x；点击主存或磁盘块查看详情。\n"
         "双击模拟文件打开编辑器；文件编辑器中 Ctrl+S 保存。只读文件不能修改。\n"
@@ -1634,7 +1954,12 @@ void MainWindow::showHelp()
         "可执行文件完整路径             创建对应进程\n"
         "help / clear                   界面帮助 / 清空命令显示\n\n"
         "【程序指令】\nx=?;  x++;  x--;  !A3;  !B2;  !C1;  gob;  end.\n"
-        "【课程参数】\n用户区 512 B；PCB 最多 10 个；时间片 5 tick。\n"
+        "【课程参数】\n默认用户区 512 B；PCB 最多 10 个；轮转时间片 5 tick。\n"
+        "最优适应分配、相邻空闲区合并与内存保护；拼接请求由后端实现。\n"
+        "运行设置中可查看课程基线与扩展资源配置；应用需要后端支持。\n"
+        "查看菜单提供 PCB 空白链、系统区、中断与时钟以及 out 结果文件。\n"
+        "gob; 回到第一句；!A3; 是申请 A 类设备使用 3 tick，不是指定 A3。\n"
+        "end. 应产生结束软中断，写出源文件路径与结果，再回收、调度。\n"
         "A 类设备 3 个，B 类 2 个，C 类 1 个，控制器 2 个。\n"
         "C/D 盘各 128 块，每块 64 B；0–1 块 FAT，2 块根目录。\n");
     root->addWidget(text);
@@ -1647,6 +1972,10 @@ void MainWindow::showHelp()
 // 关闭主窗口前，先处理尚未关闭的文件编辑窗口。
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    if (m_programDialog && !m_programDialog->close()) {
+        event->ignore();
+        return;
+    }
     for (const auto &editor : std::as_const(m_editors)) {
         if (editor && !editor->close()) {
             event->ignore();

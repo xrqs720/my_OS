@@ -14,6 +14,9 @@ class QTreeWidgetItem;
 class QSpinBox;
 class QComboBox;
 class QDialog;
+class ProgramDialog;
+class ResourceDialog;
+class QAction;
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -39,6 +42,8 @@ public slots:
     void showFileContent(const QString &path, const QString &content, bool readOnly = false);
     void acknowledgeFileSave(const QString &path, bool success, const QString &message);
     void setPreviewMode(bool enabled);
+    void acknowledgeProgramCreation(const QString &path, bool success, const QString &message);
+    void acknowledgeConfiguration(bool success, const QString &message);
 
 signals:
     // A request is NOT success. The backend executes it and returns a new snapshot / result.
@@ -59,12 +64,19 @@ private:
     QDialog *m_settingsDialog;
     QSpinBox *m_speedSpin;
     QComboBox *m_modeCombo;
+    QSpinBox *m_prioritySpin;
+    QLabel *m_runtimeLabel;
+    ResourceDialog *m_resourceDialog;
+    QAction *m_compactAction;
+    QPointer<ProgramDialog> m_programDialog;
+    QPointer<QDialog> m_runDialog;
     QStringList m_commandHistory;
     QString m_historyDraft, m_lastIntermediateKey;
     QVector<Frontend::Event> m_uiEvents;
     QVector<QStringList> m_intermediate;
     QHash<QString, QPointer<FileEditorDialog>> m_editors;
     QHash<QString, QString> m_previewEdits;
+    QVector<Frontend::FileEntry> m_previewFiles;
 
     void configureWidgets();
     void configureMenus();
@@ -84,6 +96,12 @@ private:
     void openVirtualFile(const QString &path);
     void openEditor(const QString &path, const QString &content, bool readOnly);
     void runSelectedFile();
+    void showProgramDialog();
+    void showRunDialog();
+    void showPcbPool();
+    void showSystemArea();
+    void showInterrupts();
+    void applyPreviewFiles();
     void createEntry(bool directory);
     void directoryContextMenu(const QPoint &position);
     void showFileProperties(const Frontend::FileEntry &entry);

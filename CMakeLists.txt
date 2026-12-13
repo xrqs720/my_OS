@@ -8,6 +8,9 @@ add_subdirectory(core)
 add_executable(cpu_t tests/cpu_t.cpp)
 target_link_libraries(cpu_t PRIVATE os_core)
 
+add_executable(clock_t tests/clock_t.cpp)
+target_link_libraries(clock_t PRIVATE os_core)
+
 # 将现有验证程序登记给 CTest，检查它能否正常运行退出。
 include(CTest)
 if(BUILD_TESTING)

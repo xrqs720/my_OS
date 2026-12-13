@@ -15,6 +15,8 @@ qt_add_library(os_frontend STATIC
     visualizationwidgets.cpp
     fileeditordialog.h
     fileeditordialog.cpp
+    frontenddialogs.h
+    frontenddialogs.cpp
 )
 target_compile_features(os_frontend PUBLIC cxx_std_17)
 target_include_directories(os_frontend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

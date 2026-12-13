@@ -12,14 +12,26 @@ namespace OS {
         blocked
     };
 
+    enum class Block_reason {
+        none,
+        wait_device,
+        wait_control,
+        io
+    };
+
     // 进程控制块
     struct PCB {
         int pid = -1;
         int uid = 0;
         Processstate state = Processstate::ready;
+        Block_reason reason = Block_reason::none;
         int priority = 0;
         std::string name;
         Registers context;
+
+        int memory_start = -1;
+        int memory_size = 0;
+        std::string source_path;
     };
 
 }

@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 #include "fileeditordialog.h"
 #include "visualizationwidgets.h"
+#include "frontenddialogs.h"
 #include <QApplication>
 #include <QAction>
 #include <QComboBox>
@@ -180,6 +181,176 @@ private slots:
             window.showFileContent("C:/bin/sum.e", "late backend response", false);
             QVERIFY(window.findChildren<FileEditorDialog *>().isEmpty());
         }
+    }
+
+    void programRequestRequiresAcknowledgement()
+    {
+        MainWindow window;
+        window.setPreviewMode(false);
+        window.setSnapshot(Frontend::previewSnapshot(0));
+        QSignalSpy spy(&window, &MainWindow::actionRequested);
+        window.findChild<QPushButton *>("newProgramButton")->click();
+        auto *dialog = window.findChild<ProgramDialog *>();
+        QVERIFY(dialog);
+        dialog->findChild<QLineEdit *>("programPathInput")->setText("C:/bin/new.e");
+        dialog->findChild<QSpinBox *>("programPriorityInput")->setValue(73);
+        auto *code = dialog->findChild<QPlainTextEdit *>("programCodeEditor");
+        const QString source = "x=7;\n!A3;\ngob;\nend.\n";
+        code->setPlainText(source);
+        dialog->findChild<QPushButton *>("createProgramProcessButton")->click();
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(spy.first().first().toString(), QString("createProgram"));
+        const auto params = spy.first().at(1).toMap();
+        QCOMPARE(params.value("content").toString(), source);
+        QCOMPARE(params.value("priority").toInt(), 73);
+        QVERIFY(params.value("createProcess").toBool());
+        QVERIFY(code->isReadOnly());
+        QCOMPARE(window.displayedSnapshot().pcbUsed, 3);
+        window.acknowledgeProgramCreation("C:/bin/new.e", false, "空间不足");
+        QVERIFY(!code->isReadOnly());
+        QCOMPARE(code->toPlainText(), source);
+        dialog->findChild<QPushButton *>("saveProgramButton")->click();
+        QVERIFY(!spy.last().at(1).toMap().value("createProcess").toBool());
+        window.acknowledgeProgramCreation("C:/bin/new.e", true, "保存成功");
+        const QString output = qEnvironmentVariable("OS_GUI_RENDER_DIR");
+        if (!output.isEmpty()) {
+            QTest::qWait(40);
+            QVERIFY(dialog->grab().save(output + "/new-program.png"));
+        }
+        dialog->close();
+    }
+    void previewProgramStaysInPreviewSession()
+    {
+        MainWindow window;
+        QSignalSpy spy(&window, &MainWindow::actionRequested);
+        window.findChild<QPushButton *>("newProgramButton")->click();
+        auto *dialog = window.findChild<ProgramDialog *>();
+        dialog->findChild<QLineEdit *>("programPathInput")->setText("C:/bin/new.e");
+        dialog->findChild<QPushButton *>("createProgramProcessButton")->click();
+        QCOMPARE(spy.count(), 0);
+        QCOMPARE(window.displayedSnapshot().pcbUsed, 3);
+        bool found = false;
+        for (const auto &file : window.displayedSnapshot().files) {
+            found = found || file.path == "C:/bin/new.e";
+        }
+        QVERIFY(found);
+        dialog->close();
+        window.setPreviewMode(false);
+        QVERIFY(window.displayedSnapshot().files.isEmpty());
+        window.setPreviewMode(true);
+        found = false;
+        for (const auto &file : window.displayedSnapshot().files) {
+            found = found || file.path == "C:/bin/new.e";
+        }
+        QVERIFY(found);
+    }
+    void processLaunchCarriesPriority()
+    {
+        MainWindow window;
+        window.setPreviewMode(false);
+        window.setSnapshot(Frontend::previewSnapshot(0));
+        QSignalSpy spy(&window, &MainWindow::actionRequested);
+        window.findChild<QPushButton *>("createProcessButton")->click();
+        auto *dialog = window.findChild<QDialog *>("createProcessDialog");
+        QVERIFY(dialog);
+        dialog->findChild<QComboBox *>("runProgramPath")->setCurrentText("C:/bin/io.e");
+        dialog->findChild<QSpinBox *>("runPriorityInput")->setValue(23);
+        dialog->findChild<QPushButton *>("confirmCreateProcessButton")->click();
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(spy.first().first().toString(), QString("runFile"));
+        QCOMPARE(spy.first().at(1).toMap().value("priority").toInt(), 23);
+        QCOMPARE(window.displayedSnapshot().pcbUsed, 3);
+    }
+    void pendingProgramCannotCrossDataSources()
+    {
+        MainWindow window;
+        window.setPreviewMode(false);
+        window.setSnapshot(Frontend::previewSnapshot(0));
+        window.findChild<QPushButton *>("newProgramButton")->click();
+        auto *dialog = window.findChild<ProgramDialog *>();
+        auto *text = dialog->findChild<QPlainTextEdit *>("programCodeEditor");
+        text->setPlainText("x=9;\nend.\n");
+        dialog->findChild<QPushButton *>("saveProgramButton")->click();
+        QVERIFY(text->isReadOnly());
+        window.setPreviewMode(true);
+        QVERIFY(!window.previewMode());
+        window.setSnapshot(Frontend::disconnectedSnapshot());
+        QVERIFY(!text->isReadOnly());
+        QCOMPARE(text->toPlainText(), QString("x=9;\nend.\n"));
+        window.setSnapshot(Frontend::previewSnapshot(0));
+        dialog->findChild<QPushButton *>("saveProgramButton")->click();
+        window.acknowledgeProgramCreation("C:/new.e", true, "保存成功");
+        dialog->close();
+    }
+    void configurationAndCompactionRespectCapabilities()
+    {
+        MainWindow window;
+        window.setPreviewMode(false);
+        auto state = Frontend::previewSnapshot(0);
+        window.setSnapshot(state);
+        window.findChild<QPushButton *>("resourceSettingsButton")->click();
+        auto *dialog = window.findChild<ResourceDialog *>();
+        auto *apply = dialog->findChild<QPushButton *>("applyResourcesButton");
+        QVERIFY(!apply->isEnabled());
+        QVERIFY(!window.findChild<QAction *>("compactMemoryAction")->isEnabled());
+        state.canConfigureResources = true;
+        state.canCompactMemory = true;
+        window.setSnapshot(state);
+        QVERIFY(apply->isEnabled());
+        QVERIFY(window.findChild<QAction *>("compactMemoryAction")->isEnabled());
+        dialog->findChild<QComboBox *>("resourcePresetCombo")->setCurrentIndex(1);
+        dialog->findChild<QSpinBox *>("memoryBytesInput")->setValue(4096);
+        QSignalSpy spy(&window, &MainWindow::actionRequested);
+        apply->click();
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(spy.first().first().toString(), QString("configureResources"));
+        QCOMPARE(spy.first().at(1).toMap().value("memoryBytes").toInt(), 4096);
+        QCOMPARE(spy.first().at(1).toMap().value("allocationPolicy").toString(), QString("bestFit"));
+        QCOMPARE(window.displayedSnapshot().memoryBytes, 512);
+        dialog->findChild<QComboBox *>("resourcePresetCombo")->setCurrentIndex(0);
+        QCOMPARE(dialog->findChild<QSpinBox *>("memoryBytesInput")->value(), 512);
+        QCOMPARE(dialog->findChild<QSpinBox *>("quantumInput")->value(), 5);
+        const QString output = qEnvironmentVariable("OS_GUI_RENDER_DIR");
+        if (!output.isEmpty()) {
+            QTest::qWait(40);
+            QVERIFY(dialog->grab().save(output + "/resource-settings.png"));
+        }
+        state.running = true;
+        window.setSnapshot(state);
+        QVERIFY(!apply->isEnabled());
+        QVERIFY(!window.findChild<QAction *>("compactMemoryAction")->isEnabled());
+        dialog->close();
+    }
+    void courseInspectorsAndQueueFields()
+    {
+        MainWindow window;
+        QCOMPARE(window.findChild<QTableWidget *>("readyTable")->columnCount(), 4);
+        QCOMPARE(window.findChild<QTableWidget *>("readyTable")->item(0, 1)->text(), QString("50"));
+        QCOMPARE(window.displayedSnapshot().freePcbIds.size(), 7);
+        QSignalSpy spy(&window, &MainWindow::actionRequested);
+        for (const QString &name : {"showPcbPoolAction", "showSystemAreaAction", "showInterruptsAction"}) {
+            window.findChild<QAction *>(name)->trigger();
+            auto dialogs = window.findChildren<QDialog *>(QString(), Qt::FindDirectChildrenOnly);
+            auto *dialog = dialogs.last();
+            QVERIFY(dialog->findChild<QTableWidget *>());
+            const QString output = qEnvironmentVariable("OS_GUI_RENDER_DIR");
+            if (!output.isEmpty()) {
+                QTest::qWait(30);
+                QVERIFY(dialog->grab().save(output + "/" + name + ".png"));
+            }
+            dialog->close();
+        }
+        QCOMPARE(spy.count(), 0);
+        window.findChild<QPushButton *>("stepButton")->click();
+        window.findChild<QPushButton *>("stepButton")->click();
+        window.findChild<QAction *>("showOutputFileAction")->trigger();
+        auto *editor = window.findChild<FileEditorDialog *>();
+        QVERIFY(editor);
+        auto *text = editor->findChild<QPlainTextEdit *>("fileContentEditor");
+        QVERIFY(text->toPlainText().contains("C:/bin/sum.e"));
+        QVERIFY(text->toPlainText().contains("x=8"));
+        QVERIFY(text->isReadOnly());
+        editor->close();
     }
 };
 

@@ -1,6 +1,10 @@
 # 将已有实现编译成后端静态库；后续逐步加入其他模块的 .cpp。
 add_library(os_core STATIC
     src/machine/cpu.cpp
+    src/machine/clock.cpp
+    src/machine/instruction.cpp
+    src/memory/memory_manager.cpp
+    src/memory/memory.cpp
 )
 
 # PUBLIC：使用 os_core 的程序也能获得这个头文件搜索目录。
