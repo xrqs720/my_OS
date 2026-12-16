@@ -32,6 +32,9 @@ namespace OS {
         int memory_start = -1;
         int memory_size = 0;
         std::string source_path;
+
+        int wait_time = 0;
+        int executed_time = 0;
     };
 
 }

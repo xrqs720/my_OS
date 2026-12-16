@@ -8,6 +8,7 @@ namespace OS {
     class Kernel {
         
         Registers cpu_registers;
+        
 
     };
 

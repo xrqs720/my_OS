@@ -1,0 +1,218 @@
+
+#include "process/process_manager.h"
+
+namespace OS {
+
+    void Process_manage::reset() {
+        free_pcb = std::queue<int>{};
+
+        block_pcb.clear();
+
+        ready_pcb = std::priority_queue<ReadyItem>{};
+
+        for (int i = 0; i < (int)pcb_table.size(); i++) {
+            pcb_table[i] = PCB{};
+            free_pcb.push(i);
+        }
+
+        slot = -1;
+        next_pid = 1;
+        next_order = 0;
+    }
+
+    // 字面意思
+    void Process_manage::refresh_ready_queue(){
+        std::priority_queue<ReadyItem> new_ready;
+
+        while(!ready_pcb.empty()){
+            ReadyItem it = ready_pcb.top();
+            ready_pcb.pop();
+
+            PCB& pcb = pcb_table[it.slot];
+            it.score = pcb.priority + pcb.wait_time - pcb.executed_time;
+            new_ready.push(it);
+        }
+
+        ready_pcb.swap(new_ready);
+
+        // for(auto& pcb : pcb_table){
+        //     if(pcb.pid == -1) continue;
+
+        //     if(pcb.state == Processstate::ready){
+        //         int pos = find(pcb.pid);
+        //         int priority = pcb.priority + pcb.wait_time - pcb.executed_time;
+        //         new_ready.push({pos, priority, next_order++});
+        //     }
+        // }
+        // ready_pcb = new_ready;
+    }
+
+    
+    const PCB* Process_manage::current_process(){
+        if(slot == -1) return NULL;
+        return &pcb_table[slot];
+    }
+
+
+    int Process_manage::find(int pid){
+        if(pid == -1){
+            return -1;
+        }
+
+        for(int i = 0; i < 10; i++){
+            if(pcb_table[i].pid == pid){
+                return i;
+            }
+        }
+        return -1;
+    }
+
+
+    int Process_manage::creat(const std::string& source_path,
+                const std::vector<char>& program,
+                int priority,
+                Memory& memory,
+                Memory_manager& memory_manager){
+        // 创建
+        if(free_pcb.empty() || program.empty()){
+            return -1;
+        }
+
+        int pos = free_pcb.front();
+        // free_pcb.pop();
+
+        int sz = program.size();
+        int start = memory_manager.request(sz);
+        if(start == -1){
+            return -1;
+        }
+
+        // 内存空间足够，申请下来了
+        free_pcb.pop();
+        pcb_table[pos] = PCB{};
+        pcb_table[pos].pid = next_pid++;
+        pcb_table[pos].priority = priority;
+        pcb_table[pos].memory_start = start;
+        pcb_table[pos].memory_size = sz;
+        pcb_table[pos].source_path = source_path;
+        ready_pcb.push({pos, priority, next_order++});
+
+        // 程序装入内存
+        memory.load(start, program);
+
+        return pcb_table[pos].pid;
+        
+    }
+
+    // 调度
+    void Process_manage::dispatch(CPU& cpu){
+        if(slot != -1 || ready_pcb.empty()){
+            return;
+        }
+
+        // 刷新就绪队列
+        refresh_ready_queue();
+
+        slot = ready_pcb.top().slot;
+        ready_pcb.pop();
+
+        PCB& pcb = pcb_table[slot];
+        pcb.state = Processstate::running;
+
+        // int start = pcb.memory_start;
+        // int sz = pcb.memory_size;
+
+        cpu.load_registers(pcb.context);
+
+    }
+
+    // 抢占
+    void Process_manage::preempt(CPU& cpu){
+        if(slot == -1){
+            return;
+        }
+
+        PCB& pcb = pcb_table[slot];
+        pcb.context = cpu.save_registers();
+
+        int priority = pcb.priority + pcb.wait_time - pcb.executed_time;
+        pcb.state = Processstate::ready;
+        ready_pcb.push({slot, priority, next_order++});
+
+        slot = -1;
+
+    }
+
+    // 阻塞进程
+    void Process_manage::block(CPU& cpu, Block_reason reason){
+        if(slot == -1) return;
+
+        PCB& pcb = pcb_table[slot];
+        pcb.context = cpu.save_registers();
+        pcb.state = Processstate::blocked;
+        pcb.reason = reason;
+
+        block_pcb.push_back(slot);
+        slot = -1;
+
+    }
+
+
+    // 唤醒进程
+    void Process_manage::wake(int pid){
+        int pos = find(pid);
+        if(pos == -1) return;
+
+        PCB& pcb = pcb_table[pos];
+        if(pcb.state != Processstate::blocked) return;
+        pcb.state = Processstate::ready;
+        pcb.reason = Block_reason::none;
+
+        // for(auto i:block_pcb){
+        //     if(i == pos){
+        //         block_pcb.erase(i);
+        //         break;
+        //     }
+        // }
+        block_pcb.erase(std::find(block_pcb.begin(), block_pcb.end(), pos));
+
+        int priority = pcb.priority + pcb.wait_time - pcb.executed_time;
+        ready_pcb.push({pos, priority, next_order++});
+
+    }
+
+    // 结束进程
+    void Process_manage::destroy(int pid, Memory& memory,
+            Memory_manager& memory_manager){
+        // 实现
+        int pos = find(pid);
+        if(pos == -1 || pos != slot){
+            return;
+        }
+
+        PCB& pcb = pcb_table[pos];
+        memory.clear(pcb.memory_start, pcb.memory_size);
+        memory_manager.release(pcb.memory_start, pcb.memory_size);
+
+        pcb = PCB{};
+        free_pcb.push(pos);
+        slot = -1;
+    }
+
+
+    void Process_manage::account_tick(){
+        for(PCB& pcb : pcb_table){
+            if(pcb.pid == -1) continue;
+
+            if(pcb.state == Processstate::ready){
+                pcb.wait_time += 1;
+            }else if(pcb.state == Processstate::running){
+                pcb.executed_time += 1;
+            }
+        }
+
+
+    }
+
+    
+} // namespace OS
