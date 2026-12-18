@@ -33,7 +33,7 @@ namespace OS {
         }
     };
 
-    class Process_manage {
+    class Process_manager {
 
         public:
         void reset();

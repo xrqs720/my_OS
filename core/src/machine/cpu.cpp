@@ -9,7 +9,7 @@ namespace OS {
     
     void CPU::reset(){
         cpu_registers = Registers{};
-        std::cout<<"构建完成"<<std::endl;
+        std::cout<<"finished"<<std::endl;
         std::cout<<cpu_registers.dr<<std::endl;
     }
 
@@ -23,7 +23,7 @@ namespace OS {
 
     std::string CPU::fetch(const Memory& memory, int start, int length){
         int pc = cpu_registers.pc;
-        std::string text;
+        std::string text = "";
         while(pc < length){
             char ch = memory.read(start + pc);
             pc++;
@@ -42,7 +42,7 @@ namespace OS {
             }
 
         }
-        return "";
+        return text;
     }
 
     void CPU::trans_ins(std::string text){

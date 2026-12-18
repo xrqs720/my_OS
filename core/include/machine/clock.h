@@ -18,7 +18,7 @@ namespace OS {
         private:
         int ticks = 0;
 
-        int time_slice = 300; 
+        int time_slice = 5; 
 
     };
     

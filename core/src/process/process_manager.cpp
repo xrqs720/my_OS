@@ -3,7 +3,7 @@
 
 namespace OS {
 
-    void Process_manage::reset() {
+    void Process_manager::reset() {
         free_pcb = std::queue<int>{};
 
         block_pcb.clear();
@@ -21,7 +21,7 @@ namespace OS {
     }
 
     // 字面意思
-    void Process_manage::refresh_ready_queue(){
+    void Process_manager::refresh_ready_queue(){
         std::priority_queue<ReadyItem> new_ready;
 
         while(!ready_pcb.empty()){
@@ -48,13 +48,13 @@ namespace OS {
     }
 
     
-    const PCB* Process_manage::current_process(){
+    const PCB* Process_manager::current_process(){
         if(slot == -1) return NULL;
         return &pcb_table[slot];
     }
 
 
-    int Process_manage::find(int pid){
+    int Process_manager::find(int pid){
         if(pid == -1){
             return -1;
         }
@@ -68,7 +68,7 @@ namespace OS {
     }
 
 
-    int Process_manage::creat(const std::string& source_path,
+    int Process_manager::creat(const std::string& source_path,
                 const std::vector<char>& program,
                 int priority,
                 Memory& memory,
@@ -105,7 +105,7 @@ namespace OS {
     }
 
     // 调度
-    void Process_manage::dispatch(CPU& cpu){
+    void Process_manager::dispatch(CPU& cpu){
         if(slot != -1 || ready_pcb.empty()){
             return;
         }
@@ -127,7 +127,7 @@ namespace OS {
     }
 
     // 抢占
-    void Process_manage::preempt(CPU& cpu){
+    void Process_manager::preempt(CPU& cpu){
         if(slot == -1){
             return;
         }
@@ -144,7 +144,7 @@ namespace OS {
     }
 
     // 阻塞进程
-    void Process_manage::block(CPU& cpu, Block_reason reason){
+    void Process_manager::block(CPU& cpu, Block_reason reason){
         if(slot == -1) return;
 
         PCB& pcb = pcb_table[slot];
@@ -159,7 +159,7 @@ namespace OS {
 
 
     // 唤醒进程
-    void Process_manage::wake(int pid){
+    void Process_manager::wake(int pid){
         int pos = find(pid);
         if(pos == -1) return;
 
@@ -182,7 +182,7 @@ namespace OS {
     }
 
     // 结束进程
-    void Process_manage::destroy(int pid, Memory& memory,
+    void Process_manager::destroy(int pid, Memory& memory,
             Memory_manager& memory_manager){
         // 实现
         int pos = find(pid);
@@ -200,7 +200,7 @@ namespace OS {
     }
 
 
-    void Process_manage::account_tick(){
+    void Process_manager::account_tick(){
         for(PCB& pcb : pcb_table){
             if(pcb.pid == -1) continue;
 

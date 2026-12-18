@@ -7,6 +7,7 @@ add_library(os_core STATIC
     src/memory/memory.cpp
     src/process/process_manager.cpp
     src/system/kernel.cpp
+    src/device/device_manager.cpp
 )
 
 # PUBLIC：使用 os_core 的程序也能获得这个头文件搜索目录。

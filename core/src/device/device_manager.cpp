@@ -1,0 +1,110 @@
+
+#include "device/device_manager.h"
+
+namespace OS {
+
+    void Device_manager::reset(){
+        devices = {
+            {'A',1}, {'A',2}, {'A',3},
+            {'B',1}, {'B',2},
+            {'C',1}
+        };
+        controllers = {{1}, {2}};
+
+        active.clear();
+        free_devices.clear();
+        wait_device.clear();
+        free_controllers = {};
+        wait_controller = {};
+
+        for (int i = 0; i < devices.size(); i++) {
+            free_devices[devices[i].type].push(i);
+        }
+
+        for (int i = 0; i < controllers.size(); i++) {
+            free_controllers.push(i);
+        }
+    }
+
+    void Device_manager::request(const Device_request& device_requese){
+        wait_device[device_requese.type].push(device_requese);
+        assign_devices(device_requese.type);
+        assign_controllers();
+
+    }
+
+    void Device_manager::assign_devices(char type){
+        auto& free = free_devices[type];
+        auto& wait = wait_device[type];
+
+        while(!free.empty() && !wait.empty()){
+            int pos = free.front();
+            free.pop();
+
+            Device_request req = wait.front();
+            wait.pop();
+
+            devices[pos].owner_pid = req.pid;
+            req.device_index = pos;
+
+            wait_controller.push(req);
+        }
+        // assign_controllers();
+    }
+
+    void Device_manager::assign_controllers(){
+        auto& free = free_controllers;
+        auto& wait = wait_controller;
+
+        while(!free.empty() && !wait.empty()){
+            int pos = free.front();
+            free.pop();
+
+            Device_request req = wait.front();
+            wait.pop();
+
+            controllers[pos].device_index = req.device_index;
+            devices[req.device_index].controller_index = pos;
+
+            active.push_back(req);
+        }
+    }
+
+    std::vector<int> Device_manager::step(){
+        std::vector<int> finished;
+
+        for(auto it = active.begin(); it != active.end(); ){
+            it->remaining_time--;
+            if(it->remaining_time > 0){
+                it++;
+                continue;
+            }
+
+            // 回收设备和控制器
+            auto req = *it;
+            Device& device = devices[it->device_index];
+            Controller& controller = controllers[device.controller_index];
+
+            finished.push_back(device.owner_pid);
+
+            free_controllers.push(device.controller_index);
+            free_devices[req.type].push(req.device_index);
+
+            device.controller_index = -1;
+            device.owner_pid = -1;
+            controller.device_index = -1;
+
+            it = active.erase(it);
+
+            // 重新分配设备
+            assign_devices(req.type);
+        }
+
+        if(!finished.empty()){
+            assign_controllers();
+        }
+
+        return finished;
+    }
+    
+} // namespace OS

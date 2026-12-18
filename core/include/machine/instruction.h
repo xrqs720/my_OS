@@ -16,8 +16,8 @@ namespace OS {
 
     struct Instruction {
         Opcode opcode;
-        int operand = 0;
-        char device_type = 0;
+        int operand = 0;        // 操作数（在设备管理中是操作时间） 
+        char device_type = 0;   // 设备类型
 
         static Instruction parse(std::string &text);
         
