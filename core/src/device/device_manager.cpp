@@ -1,15 +1,25 @@
 
 #include "device/device_manager.h"
+#include "system/config.h"
 
 namespace OS {
 
     void Device_manager::reset(){
-        devices = {
-            {'A',1}, {'A',2}, {'A',3},
-            {'B',1}, {'B',2},
-            {'C',1}
-        };
-        controllers = {{1}, {2}};
+        devices.clear();
+        controllers.clear();
+
+        for (int i = 1; i <= Config::device_a_count; i++) {
+            devices.push_back({'A', i});
+        }
+        for (int i = 1; i <= Config::device_b_count; i++) {
+            devices.push_back({'B', i});
+        }
+        for (int i = 1; i <= Config::device_c_count; i++) {
+            devices.push_back({'C', i});
+        }
+        for (int i = 1; i <= Config::controller_count; i++) {
+            controllers.push_back({i});
+        }
 
         active.clear();
         free_devices.clear();

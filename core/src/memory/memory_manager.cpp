@@ -1,5 +1,6 @@
 
 #include "memory/memory_manager.h"
+#include "system/config.h"
 
 // #include "memory_partition.h"
 
@@ -9,7 +10,7 @@ namespace OS {
 
     void Memory_manager::reset() {
         partitions.clear();
-        partitions.push_back(MemoryPartition{0,512});
+        partitions.push_back(MemoryPartition{0, Config::memory_size});
     }
 
     void Memory_manager::release(int start,int size) {

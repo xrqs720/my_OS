@@ -2,6 +2,7 @@
 
 #include "machine/clock.h"
 #include "machine/cpu.h"
+#include "machine/disk.h"
 #include "machine/memory.h"
 #include "memory/memory_manager.h"
 #include "process/process_manager.h"

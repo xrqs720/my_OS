@@ -1,5 +1,7 @@
 #pragma once
 
+#include "system/config.h"
+
 #include <vector>
 
 namespace OS
@@ -19,7 +21,7 @@ namespace OS
         void reset();
 
         private:
-        std::vector<char> memory = std::vector<char>(512);
+        std::vector<char> memory = std::vector<char>(Config::memory_size);
 
 
     };

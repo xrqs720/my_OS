@@ -59,12 +59,56 @@ namespace OS {
             return -1;
         }
 
-        for(int i = 0; i < 10; i++){
+        for(int i = 0; i < (int)pcb_table.size(); i++){
             if(pcb_table[i].pid == pid){
                 return i;
             }
         }
         return -1;
+    }
+
+    void Process_manager::compact(Memory& memory,
+                              Memory_manager& memory_manager) {
+        std::vector<int> slots;
+        // 收集所有有效 PCB 的下标。
+        for (int i = 0; i < (int)pcb_table.size(); i++) {
+            if (pcb_table[i].pid != -1) {
+                slots.push_back(i);
+            }
+        }
+
+        // 根据进程的内存起始地址排序。
+        std::sort(slots.begin(), slots.end(), [this](int a, int b) {
+            return pcb_table[a].memory_start < pcb_table[b].memory_start;
+        });
+
+        // 下一段程序应该移动到的位置。
+        int start = 0;
+
+        for (int pos : slots) {
+            PCB& pcb = pcb_table[pos];
+
+            // 将进程的程序内容向前搬移。
+            if (start != pcb.memory_start) {
+                for (int i = 0; i < pcb.memory_size; i++) {
+                    char value = memory.read(pcb.memory_start + i);
+                    memory.write(start + i, value);
+                }
+            }
+
+            // 更新进程的内存起点。
+            pcb.memory_start = start;
+            start += pcb.memory_size;
+        }
+
+        // 全部移动完成后，清空剩余的内存区域。
+        memory.clear(start, Config::memory_size - start);
+
+        // 重建空闲分区表。
+        memory_manager.reset();
+        if (start > 0) {
+            memory_manager.request(start);
+        }
     }
 
 
@@ -83,6 +127,11 @@ namespace OS {
 
         int sz = program.size();
         int start = memory_manager.request(sz);
+        if(start == -1){
+            compact(memory, memory_manager);
+            start = memory_manager.request(sz);
+        }
+
         if(start == -1){
             return -1;
         }

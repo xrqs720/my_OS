@@ -1,5 +1,7 @@
 #pragma once
 
+#include "system/config.h"
+
 #include <iostream>
 
 namespace OS {
@@ -18,7 +20,7 @@ namespace OS {
         private:
         int ticks = 0;
 
-        int time_slice = 5; 
+        int time_slice = Config::time_slice; 
 
     };
     

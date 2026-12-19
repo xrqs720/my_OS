@@ -4,6 +4,7 @@
 #include "machine/memory.h"
 #include "memory/memory_manager.h"
 #include "machine/cpu.h"
+#include "system/config.h"
 
 #include <vector>
 #include <queue>
@@ -45,6 +46,9 @@ namespace OS {
         // 查找pid进程在pcb_table中的下标
         int find(int pid);
 
+        // 整合内存，减少内存碎片
+        void compact(Memory& Memory, Memory_manager& memory_manager);
+
         // 创建新进程，返回值为pid
         int creat(const std::string& source_path,
                 const std::vector<char>& program,
@@ -67,7 +71,7 @@ namespace OS {
 
 
         private:
-        std::vector<PCB> pcb_table = std::vector<PCB>(10);
+        std::vector<PCB> pcb_table = std::vector<PCB>(Config::pcb_count);
         // 需要注意：装的下标
         std::queue<int> free_pcb;
         std::deque<int> block_pcb;
