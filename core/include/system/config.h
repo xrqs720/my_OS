@@ -28,4 +28,12 @@ namespace OS::Config {
     inline constexpr int fat_free = 0;        
     // 表示FAT 链结束
     inline constexpr int fat_end = -1;
+
+    // 文件属性标志位。
+    // 目录
+    inline constexpr unsigned char attr_directory = 0b00000001;
+    // 只读
+    inline constexpr unsigned char attr_read_only  = 0b00000010;
+    // 隐藏
+    inline constexpr unsigned char attr_hidden     = 0b00000100;
 }

@@ -5,6 +5,7 @@ add_library(os_core STATIC
     src/machine/instruction.cpp
     src/machine/disk.cpp
     src/filesystem/fat_table.cpp
+    src/filesystem/file_manager.cpp
     src/memory/memory_manager.cpp
     src/memory/memory.cpp
     src/process/process_manager.cpp
