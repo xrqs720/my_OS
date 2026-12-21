@@ -144,6 +144,9 @@ namespace OS {
         pcb_table[pos].memory_start = start;
         pcb_table[pos].memory_size = sz;
         pcb_table[pos].source_path = source_path;
+        pcb_table[pos].name = source_path.substr(
+            source_path.find_last_of('/') + 1
+        );
         ready_pcb.push({pos, priority, next_order++});
 
         // 程序装入内存
@@ -154,9 +157,9 @@ namespace OS {
     }
 
     // 调度
-    void Process_manager::dispatch(CPU& cpu){
+    bool Process_manager::dispatch(CPU& cpu){
         if(slot != -1 || ready_pcb.empty()){
-            return;
+            return false;
         }
 
         // 刷新就绪队列
@@ -172,7 +175,7 @@ namespace OS {
         // int sz = pcb.memory_size;
 
         cpu.load_registers(pcb.context);
-
+        return true;
     }
 
     // 抢占
@@ -264,4 +267,43 @@ namespace OS {
     }
 
     
+    const std::vector<PCB>& Process_manager::get_pcb_table() const {
+        return pcb_table;
+    }
+
+    int Process_manager::get_running_slot() const {
+        return slot;
+    }
+
+    std::vector<int> Process_manager::get_ready_slots() {
+        // 刷新动态优先级，按照当前调度顺序获取PCB下标。
+        refresh_ready_queue();
+        auto queue = ready_pcb;
+        std::vector<int> result;
+
+        while (!queue.empty()) {
+            result.push_back(queue.top().slot);
+            queue.pop();
+        }
+
+        return result;
+    }
+
+    std::vector<int> Process_manager::get_blocked_slots() const {
+        return std::vector<int>(block_pcb.begin(), block_pcb.end());
+    }
+
+    std::vector<int> Process_manager::get_free_slots() const {
+        // 遍历副本，保留原队列内容。
+        auto queue = free_pcb;
+        std::vector<int> result;
+
+        while (!queue.empty()) {
+            result.push_back(queue.front());
+            queue.pop();
+        }
+
+        return result;
+    }
+
 } // namespace OS

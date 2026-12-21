@@ -117,4 +117,44 @@ namespace OS {
         return finished;
     }
     
+    const std::vector<Device>& Device_manager::get_devices() const {
+        return devices;
+    }
+
+    const std::vector<Controller>& Device_manager::get_controllers() const {
+        return controllers;
+    }
+
+    const std::vector<Device_request>& Device_manager::get_active_requests() const {
+        return active;
+    }
+
+    std::vector<Device_request> Device_manager::get_waiting_device() const {
+        std::vector<Device_request> result;
+
+        // 逐类遍历设备等待队列的副本。
+        for (const auto& item : wait_device) {
+            auto queue = item.second;
+
+            while (!queue.empty()) {
+                result.push_back(queue.front());
+                queue.pop();
+            }
+        }
+
+        return result;
+    }
+
+    std::vector<Device_request> Device_manager::get_waiting_controller() const {
+        auto queue = wait_controller;
+        std::vector<Device_request> result;
+
+        while (!queue.empty()) {
+            result.push_back(queue.front());
+            queue.pop();
+        }
+
+        return result;
+    }
+
 } // namespace OS

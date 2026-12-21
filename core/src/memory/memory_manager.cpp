@@ -73,4 +73,8 @@ namespace OS {
         return pos;
     }
     
+    const std::vector<MemoryPartition>& Memory_manager::get_free_partitions() const {
+        return partitions;
+    }
+
 } // namespace name

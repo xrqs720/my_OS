@@ -35,6 +35,13 @@ namespace OS {
         std::vector<int> step();
 
 
+        // 获取设备、控制器及请求队列状态。
+        const std::vector<Device>& get_devices() const;
+        const std::vector<Controller>& get_controllers() const;
+        const std::vector<Device_request>& get_active_requests() const;
+        std::vector<Device_request> get_waiting_device() const;
+        std::vector<Device_request> get_waiting_controller() const;
+
         private:
         std::vector<Device> devices;
         std::vector<Controller> controllers;

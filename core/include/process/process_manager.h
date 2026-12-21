@@ -56,7 +56,7 @@ namespace OS {
                 Memory& memory,
                 Memory_manager& memory_manager);
 
-        void dispatch(CPU& cpu);
+        bool dispatch(CPU& cpu);
 
         void preempt(CPU& cpu);
 
@@ -69,6 +69,13 @@ namespace OS {
         
         void account_tick();
 
+
+        // 获取当前进程管理状态。
+        const std::vector<PCB>& get_pcb_table() const;
+        int get_running_slot() const;
+        std::vector<int> get_ready_slots();
+        std::vector<int> get_blocked_slots() const;
+        std::vector<int> get_free_slots() const;
 
         private:
         std::vector<PCB> pcb_table = std::vector<PCB>(Config::pcb_count);

@@ -22,6 +22,9 @@ namespace OS {
         // int request(int pid,int size);
         
 
+        // 获取空闲内存分区表。
+        const std::vector<MemoryPartition>& get_free_partitions() const;
+
         private:
         std::vector<MemoryPartition> partitions;
 
