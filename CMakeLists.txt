@@ -16,3 +16,9 @@ include(CTest)
 if(BUILD_TESTING)
     add_test(NAME cpu_t COMMAND cpu_t)
 endif()
+
+# Qt 前后端联合构建；默认仍可独立验证后端。
+option(OS_BUILD_GUI "Build the Qt simulator" OFF)
+if(OS_BUILD_GUI)
+    add_subdirectory(os_gui)
+endif()

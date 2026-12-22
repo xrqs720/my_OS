@@ -36,16 +36,16 @@ ProgramDialog::ProgramDialog(const QString &directory, int priority, QWidget *pa
     m_priority->setToolTip("进程属性；课程模式仍采用 5 tick 时间片轮转。");
     m_examples = new QComboBox(this);
     m_examples->setObjectName("programExampleCombo");
-    m_examples->addItem("计算示例", "x=6;\nx++;\nx--;\nend.\n");
-    m_examples->addItem("设备请求示例", "x=3;\n!A3;\nx++;\nend.\n");
-    m_examples->addItem("循环示例（需暂停或撤销进程）", "x=0;\nx++;\ngob;\n");
+    m_examples->addItem("计算示例", "x=6;\nx++;\nx--;\nend.;\n");
+    m_examples->addItem("设备请求示例", "x=3;\n!A3;\nx++;\nend.;\n");
+    m_examples->addItem("循环示例（需暂停或重置）", "x=0;\nx++;\ngob;\n");
     form->addRow("模拟文件路径", m_path);
     form->addRow("进程优先级", m_priority);
     form->addRow("插入示例", m_examples);
     root->addLayout(form);
     auto *hint = new QLabel("x=?;  赋值一位数　x++; / x--;  加减一\n"
                            "!A3;  申请 A 类设备使用 3 tick　gob;  回第一句\n"
-                           "end.  结束，后端将源文件路径与结果写入 out 文件。", this);
+                           "end.;  结束，后端将源文件路径与结果写入 out 文件。", this);
     hint->setWordWrap(true);
     root->addWidget(hint);
     m_code = new QPlainTextEdit(this);

@@ -17,6 +17,7 @@ public:
 signals:
     void saveRequested(const QString &path, const QString &content);
     void runRequested(const QString &path);
+    void fileClosed(const QString &path);
 protected:
     void closeEvent(QCloseEvent *) override;
 private:

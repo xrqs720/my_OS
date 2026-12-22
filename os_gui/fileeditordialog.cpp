@@ -31,7 +31,7 @@ public:
         highlight(R"(\bx\b)", QColor("#236ca4"), true);
         highlight(R"(\b[0-9]+\b)", QColor("#a7672f"));
         highlight(R"(![ABC][0-9];)", QColor("#8762b0"), true);
-        highlight(R"(\b(gob;|end\.))", QColor("#1a8c7b"), true);
+        highlight(R"(\b(gob;|end\.;))", QColor("#1a8c7b"), true);
     }
 };
 }
@@ -54,7 +54,7 @@ FileEditorDialog::FileEditorDialog(const QString &path, const QString &content, 
     m_editor->setPlainText(content); m_editor->setReadOnly(readOnly); root->addWidget(m_editor, 1);
     if (path.endsWith(".e", Qt::CaseInsensitive)) {
         new InstructionHighlighter(m_editor->document());
-        root->addWidget(new QLabel("指令参考：x=?;   x++;   x--;   !A3;   gob;   end.", this));
+        root->addWidget(new QLabel("指令参考：x=?;   x++;   x--;   !A3;   gob;   end.;", this));
     }
     m_feedback = new QLabel(this); m_feedback->setWordWrap(true); root->addWidget(m_feedback);
     auto *row = new QHBoxLayout;
@@ -111,4 +111,6 @@ void FileEditorDialog::closeEvent(QCloseEvent *event)
         event->ignore(); return;
     }
     event->accept();
+    // 确认真正关闭编辑器后，通知文件管理器释放打开文件记录。
+    emit fileClosed(m_path);
 }

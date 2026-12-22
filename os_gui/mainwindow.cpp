@@ -88,6 +88,13 @@ const QString Style = R"(
 QMainWindow, #centralwidget { background: #f1f4f8; }
 QDialog { background: #f4f7fa; }
 QWidget { color: #273d50; font-family: "Microsoft YaHei UI", "Microsoft YaHei", sans-serif; font-size: 12px; }
+/* 下拉菜单使用明确的浅色样式，保证深色系统主题下文字也清晰。 */
+QMenuBar::item:selected, QMenuBar::item:pressed { background: white; color: black; }
+QMenu { background-color: white; color: black; border: 1px solid #d4dfe9; }
+QMenu::item { background-color: white; color: black; padding: 5px 24px 5px 20px; }
+QMenu::item:selected { background-color: #e3eef7; color: black; }
+QMenu::item:disabled { color: #777777; }
+QMenu::separator { height: 1px; background: #dce4ec; margin: 4px 8px; }
 QLabel { background: transparent; }
 QLabel#appTitle { color: #153d5b; font-size: 20px; font-weight: 600; }
 QLabel#modeBadge { color: #7a8c9d; padding: 3px 6px; }
@@ -551,6 +558,10 @@ void MainWindow::setPreviewMode(bool enabled)
     }
 
     m_editors.clear();
+    // 切换到样例前，先暂停真实后端的定时推进。
+    if (enabled && m_snapshot.connected && m_snapshot.running) {
+        request("pause");
+    }
     m_previewTimer->stop();
     m_previewPlaying = false;
     m_preview = enabled;
@@ -1314,6 +1325,12 @@ void MainWindow::openEditor(const QString &path, const QString &content, bool re
             request("runFile", {{"path", p}, {"priority", m_prioritySpin->value()}});
         }
     });
+    // 真实编辑器关闭时，通知后端从打开文件表中移除对应记录。
+    connect(editor, &FileEditorDialog::fileClosed, this, [this, previewSource](const QString &p) {
+        if (!previewSource) {
+            request("closeFile", {{"path", p}});
+        }
+    });
     editor->show();
 }
 
@@ -1383,7 +1400,8 @@ void MainWindow::showProgramDialog()
     m_programDialog = dialog;
     connect(dialog, &ProgramDialog::submitRequested, this,
             [this, dialog](const QString &path, const QString &content, int priority, bool createProcess) {
-        if (findFile(path) && QMessageBox::question(this, "同名文件", "模拟文件已存在，是否覆盖？",
+        const bool overwrite = findFile(path) != nullptr;
+        if (overwrite && QMessageBox::question(this, "同名文件", "模拟文件已存在，是否覆盖？",
                 QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes) {
             dialog->acknowledge(false, "已取消覆盖，保留当前编辑内容。");
             return;
@@ -1432,7 +1450,7 @@ void MainWindow::showProgramDialog()
         }
         // 一个请求完成保存与可选创建，后端必须先保存成功再创建进程。
         request("createProgram", {{"path", path}, {"content", content},
-            {"priority", priority}, {"createProcess", createProcess}});
+            {"priority", priority}, {"createProcess", createProcess}, {"overwrite", overwrite}});
     });
     dialog->show();
 }
@@ -1953,13 +1971,13 @@ void MainWindow::showHelp()
         "rdir 目录 / deldir 目录        删除空目录 / 递归删除目录\n"
         "可执行文件完整路径             创建对应进程\n"
         "help / clear                   界面帮助 / 清空命令显示\n\n"
-        "【程序指令】\nx=?;  x++;  x--;  !A3;  !B2;  !C1;  gob;  end.\n"
+        "【程序指令】\nx=?;  x++;  x--;  !A3;  !B2;  !C1;  gob;  end.;\n"
         "【课程参数】\n默认用户区 512 B；PCB 最多 10 个；轮转时间片 5 tick。\n"
         "最优适应分配、相邻空闲区合并与内存保护；拼接请求由后端实现。\n"
         "运行设置中可查看课程基线与扩展资源配置；应用需要后端支持。\n"
         "查看菜单提供 PCB 空白链、系统区、中断与时钟以及 out 结果文件。\n"
         "gob; 回到第一句；!A3; 是申请 A 类设备使用 3 tick，不是指定 A3。\n"
-        "end. 应产生结束软中断，写出源文件路径与结果，再回收、调度。\n"
+        "end.; 应产生结束软中断，写出源文件路径与结果，再回收、调度。\n"
         "A 类设备 3 个，B 类 2 个，C 类 1 个，控制器 2 个。\n"
         "C/D 盘各 128 块，每块 64 B；0–1 块 FAT，2 块根目录。\n");
     root->addWidget(text);

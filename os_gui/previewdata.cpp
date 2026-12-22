@@ -186,9 +186,9 @@ Snapshot previewSnapshot(int frame)
 
 QString previewFileContent(const QString &path)
 {
-    if (path == "C:/bin/sum.e") return "x=6;\nx++;\nx++;\nend.\n";
-    if (path == "C:/bin/io.e") return "x=3;\n!B3;\nx++;\nend.\n";
-    if (path == "D:/bin/sub.e") return "x=5;\nx--;\nx--;\nx--;\nend.\n";
+    if (path == "C:/bin/sum.e") return "x=6;\nx++;\nx++;\nend.;\n";
+    if (path == "C:/bin/io.e") return "x=3;\n!B3;\nx++;\nend.;\n";
+    if (path == "D:/bin/sub.e") return "x=5;\nx--;\nx--;\nx--;\nend.;\n";
     if (path == "C:/doc/msg") return "This is a read-only sample file for the simulated file system.\nHi!\n";
     return {};
 }

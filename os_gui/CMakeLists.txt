@@ -5,6 +5,12 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS Core Widgets)
 
 qt_standard_project_setup()
 
+# 兼容单独打开 os_gui 的 Qt Creator 工程。
+if(NOT TARGET os_core)
+    add_subdirectory(../core "${CMAKE_CURRENT_BINARY_DIR}/core")
+endif()
+
+
 qt_add_library(os_frontend STATIC
     mainwindow.cpp
     mainwindow.h
@@ -24,8 +30,15 @@ target_link_libraries(os_frontend PUBLIC
         Qt::Core
         Qt::Widgets
 )
+# 接入层独立编译，方便逐步实现并检查 Qt 头文件。
+qt_add_library(os_backend_adapter STATIC
+    backend_adapter.h
+    backend_adapter.cpp
+)
+target_link_libraries(os_backend_adapter PUBLIC os_core Qt::Core Qt::Widgets)
+
 qt_add_executable(os_gui WIN32 MACOSX_BUNDLE main.cpp)
-target_link_libraries(os_gui PRIVATE os_frontend)
+target_link_libraries(os_gui PRIVATE os_frontend os_backend_adapter)
 
 include(CTest)
 if(BUILD_TESTING)

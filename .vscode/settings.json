@@ -1,18 +1,30 @@
 {
     "cmake.sourceDirectory": "${workspaceFolder}",
     "cmake.autoDetectSourceDirectory": false,
-    "cmake.buildDirectory": "${workspaceFolder}/build",
+    "cmake.buildDirectory": "${workspaceFolder}/build/qt",
     "cmake.cmakePath": "D:/download/environment/vscode-cpp/mingw64/bin/cmake.exe",
     "cmake.generator": "Ninja",
     "cmake.configureSettings": {
-        "CMAKE_CXX_COMPILER": "D:/download/environment/vscode-cpp/mingw64/bin/g++.exe",
+        "CMAKE_CXX_COMPILER": "D:/download/environment/Qt/Tools/mingw1510_64/bin/g++.exe",
+        "CMAKE_PREFIX_PATH": "D:/download/environment/Qt/6.12.1/mingw_64",
+        "CMAKE_MAKE_PROGRAM": "D:/download/environment/vscode-cpp/mingw64/bin/ninja.exe",
+        "OS_BUILD_GUI": true,
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_EXPORT_COMPILE_COMMANDS": true
     },
     "cmake.environment": {
-        "PATH": "D:/download/environment/vscode-cpp/mingw64/bin;${env:PATH}"
+        "PATH": "D:/download/environment/Qt/Tools/mingw1510_64/bin;D:/download/environment/Qt/6.12.1/mingw_64/bin;D:/download/environment/vscode-cpp/mingw64/bin;${env:PATH}"
     },
-    "C_Cpp.default.compileCommands": "${workspaceFolder}/build/compile_commands.json",
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/build/qt/compile_commands.json",
+    "C_Cpp.default.compilerPath": "D:/download/environment/Qt/Tools/mingw1510_64/bin/g++.exe",
+    "C_Cpp.default.includePath": [
+        "${workspaceFolder}/core/include",
+        "${workspaceFolder}/os_gui",
+        "D:/download/environment/Qt/6.12.1/mingw_64/include",
+        "D:/download/environment/Qt/6.12.1/mingw_64/include/QtCore",
+        "D:/download/environment/Qt/6.12.1/mingw_64/include/QtGui",
+        "D:/download/environment/Qt/6.12.1/mingw_64/include/QtWidgets"
+    ],
     "files.encoding": "utf8",
     "terminal.integrated.profiles.windows": {
         "PowerShell UTF-8": {

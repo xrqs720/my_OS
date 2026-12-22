@@ -1,5 +1,8 @@
 
 #include "system/kernel.h"
+#include <ctime>
+#include <iomanip>
+#include <sstream>
 
 namespace OS {
 
@@ -67,7 +70,8 @@ namespace OS {
 
     
     bool Kernel::save_result(const PCB& pcb, int value){
-        results.push_back({clock.get_ticks(), pcb.pid, pcb.source_path, value});
+        int tick = clock.get_ticks();
+        results.push_back({tick, pcb.pid, pcb.source_path, value});
 
         std::string path = "C:/out";
         Entry_position pos;
@@ -76,7 +80,15 @@ namespace OS {
             if(!file_manager.create_file(path)) return false;
         }
 
-        std::string text = pcb.source_path + " " + std::to_string(value) + "\n";
+        // 模拟时钟记录进程结束的节拍，电脑时间用于区分不同次运行。
+        std::time_t now = std::time(nullptr);
+        std::ostringstream output;
+        output << pcb.source_path << ' ' << value
+               << " | tick=" << tick
+               << " | " << std::put_time(std::localtime(&now), "%Y-%m-%d %H:%M:%S")
+               << '\n';
+
+        std::string text = output.str();
 
         std::vector<char> data(text.begin(), text.end());
 
