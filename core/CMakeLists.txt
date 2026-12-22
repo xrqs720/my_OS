@@ -10,6 +10,7 @@ add_library(os_core STATIC
     src/memory/memory.cpp
     src/process/process_manager.cpp
     src/system/kernel.cpp
+    src/system/command_interpreter.cpp
     src/device/device_manager.cpp
 )
 
